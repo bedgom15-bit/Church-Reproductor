@@ -25,12 +25,14 @@ const isSupported = (p) => ALL_EXT.includes(path.extname(p).toLowerCase());
 const CONFIG_FILE = path.join(app.getPath('userData'), 'config.json');
 
 function loadConfig() {
-  const base = { volume: 0.8, video: null, controls: null };
+  const base = { volume: 0.8, video: null, controls: null, openSecondScreen: false, openFullscreen: false };
   try {
     const c = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
     if (typeof c.volume === 'number') base.volume = clamp(c.volume, 0, 1);
     if (c.video && Number.isFinite(c.video.width) && Number.isFinite(c.video.height)) base.video = c.video;
     if (c.controls && Number.isFinite(c.controls.x) && Number.isFinite(c.controls.y)) base.controls = c.controls;
+    base.openSecondScreen = c.openSecondScreen === true;
+    base.openFullscreen = c.openFullscreen === true;
   } catch (e) { /* primera ejecución o archivo dañado: se usan valores por defecto */ }
   return base;
 }
@@ -67,6 +69,7 @@ let controlsWin = null;
 let videoLoaded = false;
 let controlsLoaded = false;
 let pendingLoad = null;
+let settingsWin = null;
 let queue = [];
 let index = -1;
 let loadId = 0;
@@ -222,6 +225,7 @@ function openFiles(paths) {
   if (!list.length) { sendError('Formato no compatible'); return; }
   queue = list;
   index = 0;
+  applyOpenSettings();
   playCurrent();
 }
 
@@ -266,6 +270,95 @@ async function openDialog() {
   }
 }
 
+// ---- Configuración opcional: segunda pantalla y pantalla completa ----
+function secondDisplay() {
+  const primary = screen.getPrimaryDisplay();
+  return screen.getAllDisplays().find((d) => d.id !== primary.id) || null;
+}
+
+// Se aplica solo al abrir archivos nuevos (no al avanzar en la cola)
+function applyOpenSettings() {
+  if (!videoWin || videoWin.isDestroyed()) return;
+  const target = cfg.openSecondScreen ? secondDisplay() : null;
+  const needsMove = !!target && screen.getDisplayMatching(videoWin.getBounds()).id !== target.id;
+  const isFull = videoWin.isFullScreen();
+
+  if (!needsMove) {
+    if (cfg.openFullscreen && !isFull) videoWin.setFullScreen(true);
+    return;
+  }
+
+  // Para mover la ventana primero se sale de pantalla completa
+  const nb = videoWin.getNormalBounds();
+  if (isFull) videoWin.setFullScreen(false);
+  setTimeout(() => {
+    if (!videoWin || videoWin.isDestroyed()) return;
+    const wa = target.workArea;
+    const w = Math.min(nb.width, wa.width);
+    const h = Math.min(nb.height, wa.height);
+    videoWin.setBounds({
+      x: Math.round(wa.x + (wa.width - w) / 2),
+      y: Math.round(wa.y + (wa.height - h) / 2),
+      width: w,
+      height: h,
+    });
+    if (cfg.openFullscreen) {
+      setTimeout(() => {
+        if (videoWin && !videoWin.isDestroyed()) videoWin.setFullScreen(true);
+      }, 100);
+    }
+  }, isFull ? 200 : 0);
+}
+
+function sendSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.webContents.send('settings:state', {
+      openSecondScreen: cfg.openSecondScreen,
+      openFullscreen: cfg.openFullscreen,
+      hasSecond: !!secondDisplay(),
+    });
+  }
+}
+
+// Ventana pequeña de configuración, junto a la barra (el engranaje la abre y la cierra)
+function toggleSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.close(); return; }
+  const W = 300;
+  const H = 152;
+  const cb = controlsWin.getBounds();
+  const d = screen.getDisplayMatching(cb).workArea;
+  let y = cb.y - H - 8;
+  if (y < d.y) y = cb.y + cb.height + 8;
+  const x = clamp(cb.x + cb.width - W, d.x, d.x + d.width - W);
+
+  settingsWin = new BrowserWindow({
+    x, y, width: W, height: H,
+    useContentSize: true,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    webPreferences: { preload, contextIsolation: true, nodeIntegration: false },
+  });
+  settingsWin.setAlwaysOnTop(true, 'screen-saver');
+  settingsWin.removeMenu();
+  lockWindow(settingsWin);
+  settingsWin.loadFile(path.join(__dirname, 'settings', 'settings.html'));
+  settingsWin.once('ready-to-show', () => settingsWin.show());
+  settingsWin.webContents.on('did-finish-load', sendSettings);
+  settingsWin.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape') { e.preventDefault(); settingsWin.close(); }
+  });
+  settingsWin.on('closed', () => { settingsWin = null; });
+}
+
 // ---- Órdenes (vienen de la barra o de los atajos de teclado) ----
 function setVolume(v) {
   v = Math.round(clamp(Number(v) || 0, 0, 1) * 100) / 100;
@@ -295,6 +388,7 @@ function runCommand(c) {
     case 'next': go(index + 1); break;
     case 'prev': if (index > 0) go(index - 1); else toVideo({ type: 'seekTo', value: 0 }); break;
     case 'open': openDialog(); break;
+    case 'settings': toggleSettings(); break;
     case 'fullscreen': videoWin.setFullScreen(!videoWin.isFullScreen()); break;
     case 'exitFullscreen': if (videoWin.isFullScreen()) videoWin.setFullScreen(false); break;
     case 'close': app.quit(); break;
@@ -383,6 +477,17 @@ if (!gotLock) {
       sendError(`No se pudo reproducir: ${name}${hasNext ? ' (se omite)' : ''}`);
       if (hasNext) go(index + 1);
       else { ps.paused = true; sendControls(); }
+    });
+
+    // Configuración: guardar una opción y cerrar la ventana de ajustes
+    ipcMain.on('settings:set', (_e, m) => {
+      if (!m || (m.key !== 'openSecondScreen' && m.key !== 'openFullscreen')) return;
+      cfg[m.key] = m.value === true;
+      saveSoon();
+      sendSettings();
+    });
+    ipcMain.on('settings:close', () => {
+      if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close();
     });
 
     // Archivos soltados sobre la ventana de video

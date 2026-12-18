@@ -21,6 +21,7 @@ $('fwd').onclick = () => send('seekBy', 10);
 $('next').onclick = () => send('next');
 $('mute').onclick = () => send('mute');
 $('open').onclick = () => send('open');
+$('settings').onclick = () => send('settings');
 $('fs').onclick = () => send('fullscreen');
 $('close').onclick = () => send('close');
 $('rate').onclick = () => {

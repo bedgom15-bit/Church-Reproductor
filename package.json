@@ -17,7 +17,7 @@
     "appId": "com.reproductor.app",
     "productName": "Reproductor",
     "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js", "video/**/*", "controls/**/*"],
+    "files": ["main.js", "preload.js", "video/**/*", "controls/**/*", "settings/**/*"],
     "win": {
       "target": [{ "target": "portable", "arch": ["x64"] }],
       "artifactName": "${productName}-${version}-portable.${ext}"

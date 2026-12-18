@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Configuración</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div id="panel">
+    <div class="head">
+      <span class="title">Configuración</span>
+      <button id="x" title="Cerrar" tabindex="-1">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <label class="row">
+      <span class="label">Abrir en la segunda pantalla</span>
+      <input type="checkbox" id="second">
+      <span class="switch"></span>
+    </label>
+
+    <label class="row">
+      <span class="label">Abrir en pantalla completa</span>
+      <input type="checkbox" id="full">
+      <span class="switch"></span>
+    </label>
+
+    <div id="hint" class="hint">Se aplica al abrir un video</div>
+  </div>
+  <script src="settings.js"></script>
+</body>
+</html>

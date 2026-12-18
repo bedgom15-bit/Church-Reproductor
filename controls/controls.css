@@ -66,9 +66,9 @@ button svg {
   stroke-linejoin: round;
 }
 
-#play { background: #1F3A2D; }
-#play:hover { background: #264636; }
-#play:active { background: #1A3126; }
+#play { background: #1a1fc4; }
+#play:hover { background: #2328d8; }
+#play:active { background: #1519a0; }
 
 #close:hover { background: #4A1F2A; }
 #close:active { background: #3F1923; }
@@ -128,7 +128,7 @@ button svg {
 .slider .fill {
   height: 100%;
   width: 0;
-  background: #1F3A2D;
+  background: #1a1fc4;
 }
 #progress .fill { transition: width 0.25s linear; }
 #progress.dragging .fill { transition: none; }
