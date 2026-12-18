@@ -30,3 +30,9 @@ jobs:
           name: Reproductor-portable
           path: dist/*.exe
           if-no-files-found: error
+      - name: Subir la versión en carpeta
+        uses: actions/upload-artifact@v4
+        with:
+          name: Reproductor-carpeta
+          path: dist/win-unpacked
+          if-no-files-found: error
