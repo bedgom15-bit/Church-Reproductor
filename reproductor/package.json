@@ -1,0 +1,26 @@
+{
+  "name": "reproductor",
+  "version": "1.0.0",
+  "description": "Reproductor de video y audio para Windows",
+  "main": "main.js",
+  "author": "Reproductor",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.reproductor.app",
+    "productName": "Reproductor",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "video/**/*", "controls/**/*"],
+    "win": {
+      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "artifactName": "${productName}-${version}-portable.${ext}"
+    }
+  }
+}
